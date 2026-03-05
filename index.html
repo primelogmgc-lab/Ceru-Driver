@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ceru Driver - Medical Transport</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0c4a6e">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+        * { font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+        .map-bg { background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 50%, #dbeafe 100%); position: relative; overflow: hidden; }
+        .map-grid { position: absolute; inset: 0; background-image: linear-gradient(rgba(255,255,255,0.4) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.4) 1px, transparent 1px); background-size: 40px 40px; opacity: 0.6; }
+        .online-toggle { transition: all 0.3s ease; }
+        .online-toggle.active { background: #22c55e; }
+        .request-card { animation: slideUp 0.5s cubic-bezier(0.16, 1, 0.3, 1); }
+        @keyframes slideUp { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        .pulse-ring { position: absolute; border-radius: 50%; border: 3px solid #0ea5e9; animation: pulse 2s infinite; }
+        @keyframes pulse { 0% { transform: scale(1); opacity: 1; } 100% { transform: scale(2.5); opacity: 0; } }
+        .urgency-minor { border-left: 4px solid #22c55e; }
+        .urgency-medium { border-left: 4px solid #f59e0b; }
+        .urgency-critical { border-left: 4px solid #ef4444; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="bg-gray-100 h-screen overflow-hidden">
+
+    <div id="app" class="relative w-full h-full max-w-md mx-auto bg-white shadow-2xl overflow-hidden">
+        
+        <!-- HOME SCREEN -->
+        <div id="home-screen" class="absolute inset-0 flex flex-col">
+            <div class="absolute top-0 left-0 right-0 z-20 p-4 pt-12">
+                <div class="flex items-center justify-between">
+                    <button class="w-10 h-10 bg-white rounded-full shadow-lg flex items-center justify-center">
+                        <i class="fas fa-bars text-sky-900"></i>
+                    </button>
+                    <div class="bg-white/90 backdrop-blur px-4 py-2 rounded-full shadow-lg flex items-center gap-2">
+                        <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                        <span class="text-sm font-bold text-sky-900">CERU DRIVER</span>
+                    </div>
+                    <button class="w-10 h-10 bg-white rounded-full shadow-lg flex items-center justify-center">
+                        <i class="fas fa-user text-sky-900"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex-1 map-bg relative">
+                <div class="map-grid"></div>
+                <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-10">
+                    <div class="pulse-ring w-20 h-20 -mt-10 -ml-10 border-sky-500"></div>
+                    <div class="w-6 h-6 bg-sky-600 rounded-full border-2 border-white shadow-lg relative z-10 flex items-center justify-center">
+                        <i class="fas fa-ambulance text-white text-xs"></i>
+                    </div>
+                </div>
+                <div class="absolute top-1/4 right-1/4 w-24 h-24 bg-red-500/20 rounded-full animate-pulse"></div>
+                <div class="absolute bottom-1/3 left-1/4 w-32 h-32 bg-amber-500/20 rounded-full animate-pulse" style="animation-delay: 0.5s"></div>
+            </div>
+
+            <div class="absolute bottom-0 left-0 right-0 bg-white rounded-t-3xl shadow-2xl p-6 z-30">
+                <div class="w-12 h-1 bg-gray-300 rounded-full mx-auto mb-6"></div>
+                
+                <div class="flex items-center justify-between mb-6">
+                    <div>
+                        <div class="text-2xl font-bold text-gray-900" id="driver-name">Sarah M.</div>
+                        <div class="text-sm text-gray-500">EMT-Certified • Vehicle AMB-2847</div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-sm text-gray-500">Today's Earnings</div>
+                        <div class="text-2xl font-bold text-green-600">$247.50</div>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between bg-gray-100 p-4 rounded-2xl mb-6">
+                    <span class="font-semibold text-gray-700">Go Online</span>
+                    <button onclick="toggleOnline()" id="online-btn" class="online-toggle w-16 h-9 bg-gray-400 rounded-full relative transition-colors">
+                        <div class="absolute left-1 top-1 w-7 h-7 bg-white rounded-full shadow-md transition-transform" id="online-toggle-circle"></div>
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-3 gap-3 text-center">
+                    <div class="bg-sky-50 p-3 rounded-xl">
+                        <div class="text-2xl font-bold text-sky-700">12</div>
+                        <div class="text-xs text-gray-600">Trips Today</div>
+                    </div>
+                    <div class="bg-amber-50 p-3 rounded-xl">
+                        <div class="text-2xl font-bold text-amber-700">4.9</div>
+                        <div class="text-xs text-gray-600">Rating</div>
+                    </div>
+                    <div class="bg-green-50 p-3 rounded-xl">
+                        <div class="text-2xl font-bold text-green-700">98%</div>
+                        <div class="text-xs text-gray-600">Acceptance</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- INCOMING REQUEST -->
+        <div id="request-screen" class="absolute inset-0 bg-black/50 z-40 hidden flex items-end">
+            <div class="bg-white w-full rounded-t-3xl p-6 request-card">
+                <div class="w-12 h-1 bg-gray-300 rounded-full mx-auto mb-4"></div>
+                
+                <div class="flex items-center justify-between mb-4">
+                    <div class="bg-red-100 text-red-700 px-3 py-1 rounded-full text-sm font-bold animate-pulse">
+                        <i class="fas fa-exclamation-circle mr-1"></i> NEW REQUEST
+                    </div>
+                    <div class="text-2xl font-bold text-gray-400" id="countdown">15</div>
+                </div>
+
+                <div class="urgency-critical bg-red-50 p-4 rounded-2xl mb-4 border-2 border-red-200">
+                    <div class="flex items-center gap-3 mb-2">
+                        <div class="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center">
+                            <i class="fas fa-plus-circle text-2xl text-red-600"></i>
+                        </div>
+                        <div>
+                            <div class="font-bold text-lg text-gray-900">Critical Medical</div>
+                            <div class="text-sm text-red-600 font-semibold">Emergency Response Required</div>
+                        </div>
+                    </div>
+                    <div class="text-sm text-gray-700 bg-white p-3 rounded-lg">
+                        <i class="fas fa-info-circle text-red-500 mr-2"></i>
+                        Patient: Chest pain, difficulty breathing. Oxygen needed.
+                    </div>
+                </div>
+
+                <div class="space-y-3 mb-6">
+                    <div class="flex items-start gap-3">
+                        <div class="w-8 h-8 bg-sky-100 rounded-full flex items-center justify-center flex-shrink-0 mt-1">
+                            <i class="fas fa-map-marker-alt text-sky-600"></i>
+                        </div>
+                        <div>
+                            <div class="font-semibold text-gray-900">Pickup Location</div>
+                            <div class="text-sm text-gray-600">245 Park Avenue, Apt 12B</div>
+                            <div class="text-xs text-gray-400">0.8 mi away • 3 min</div>
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-start gap-3">
+                        <div class="w-8 h-8 bg-red-100 rounded-full flex items-center justify-center flex-shrink-0 mt-1">
+                            <i class="fas fa-hospital text-red-600"></i>
+                        </div>
+                        <div>
+                            <div class="font-semibold text-gray-900">Destination</div>
+                            <div class="text-sm text-gray-600">General Hospital - Emergency Room</div>
+                            <div class="text-xs text-gray-400">2.4 mi from pickup</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex gap-3">
+                    <button onclick="declineRequest()" class="flex-1 bg-gray-200 text-gray-700 py-4 rounded-xl font-bold text-lg">
+                        Decline
+                    </button>
+                    <button onclick="acceptRequest()" class="flex-1 bg-sky-600 text-white py-4 rounded-xl font-bold text-lg shadow-lg shadow-sky-600/30">
+                        Accept
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- NAVIGATION -->
+        <div id="navigation-screen" class="absolute inset-0 bg-gray-900 z-50 hidden flex flex-col">
+            <div class="flex-1 relative bg-slate-800">
+                <div class="absolute inset-0 opacity-30">
+                    <div class="map-grid"></div>
+                </div>
+                <svg class="absolute inset-0 w-full h-full">
+                    <path d="M 100 400 Q 150 300 200 250 T 300 200" stroke="#0ea5e9" stroke-width="6" fill="none" stroke-linecap="round" stroke-dasharray="10,5"/>
+                    <circle cx="100" cy="400" r="10" fill="#0ea5e9" class="animate-pulse"/>
+                    <circle cx="300" cy="200" r="10" fill="#ef4444"/>
+                </svg>
+                <div class="absolute bottom-1/3 left-1/4 transform -rotate-45">
+                    <i class="fas fa-ambulance text-4xl text-sky-400"></i>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-t-3xl p-6 space-y-4">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <div class="text-sm text-gray-500 uppercase tracking-wide">Head to pickup</div>
+                        <div class="text-3xl font-bold text-gray-900">3 min</div>
+                        <div class="text-sm text-gray-600">0.8 mi • Park Avenue</div>
+                    </div>
+                    <div class="w-16 h-16 bg-sky-100 rounded-full flex items-center justify-center">
+                        <i class="fas fa-location-arrow text-2xl text-sky-600"></i>
+                    </div>
+                </div>
+
+                <div class="bg-amber-50 border border-amber-200 p-4 rounded-xl flex items-center gap-3">
+                    <i class="fas fa-exclamation-triangle text-amber-600 text-xl"></i>
+                    <div>
+                        <div class="font-semibold text-amber-900">Critical Patient</div>
+                        <div class="text-sm text-amber-700">Have oxygen ready. Patient has respiratory distress.</div>
+                    </div>
+                </div>
+
+                <div class="flex gap-3">
+                    <button class="flex-1 bg-gray-100 py-3 rounded-xl font-semibold text-gray-700">
+                        <i class="fas fa-phone mr-2"></i>Call
+                    </button>
+                    <button class="flex-1 bg-gray-100 py-3 rounded-xl font-semibold text-gray-700">
+                        <i class="fas fa-comment mr-2"></i>Message
+                    </button>
+                    <button onclick="arrivedAtPickup()" class="flex-1 bg-sky-600 text-white py-3 rounded-xl font-bold shadow-lg">
+                        I've Arrived
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- PICKUP -->
+        <div id="pickup-screen" class="absolute inset-0 bg-white z-50 hidden flex flex-col">
+            <div class="flex-1 bg-sky-50 p-6 flex flex-col items-center justify-center text-center">
+                <div class="w-24 h-24 bg-white rounded-full flex items-center justify-center shadow-xl mb-4">
+                    <i class="fas fa-hand-holding-medical text-4xl text-sky-600"></i>
+                </div>
+                <h2 class="text-2xl font-bold text-gray-900 mb-2">Patient Pickup</h2>
+                <p class="text-gray-600 mb-6">Confirm patient identity and condition before transport</p>
+                
+                <div class="bg-white p-6 rounded-2xl shadow-lg w-full max-w-sm text-left space-y-4">
+                    <div class="flex justify-between items-center border-b border-gray-100 pb-3">
+                        <span class="text-gray-500">Patient</span>
+                        <span class="font-semibold">John D.</span>
+                    </div>
+                    <div class="flex justify-between items-center border-b border-gray-100 pb-3">
+                        <span class="text-gray-500">Condition</span>
+                        <span class="font-semibold text-red-600">Critical</span>
+                    </div>
+                    <div class="flex justify-between items-center border-b border-gray-100 pb-3">
+                        <span class="text-gray-500">Destination</span>
+                        <span class="font-semibold">General Hospital</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-gray-500">Payment</span>
+                        <span class="font-semibold text-green-600">Insurance</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-6 bg-white border-t border-gray-200">
+                <button onclick="startTransport()" class="w-full bg-sky-600 text-white py-4 rounded-xl font-bold text-lg shadow-lg mb-3">
+                    <i class="fas fa-play-circle mr-2"></i>Start Transport
+                </button>
+                <button class="w-full py-3 text-red-500 font-semibold">
+                    Report Issue
+                </button>
+            </div>
+        </div>
+
+        <!-- ON TRIP -->
+        <div id="trip-screen" class="absolute inset-0 bg-gray-900 z-50 hidden flex flex-col">
+            <div class="flex-1 relative">
+                <div class="absolute top-4 left-4 right-4 bg-sky-600 text-white p-4 rounded-2xl shadow-lg z-10">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <div class="text-xs opacity-80 uppercase">Transporting to</div>
+                            <div class="font-bold text-lg">General Hospital ER</div>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-2xl font-bold">8 min</div>
+                            <div class="text-xs opacity-80">2.1 mi remaining</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="absolute inset-0 bg-slate-800 opacity-50">
+                    <svg class="w-full h-full">
+                        <path d="M 50 400 L 300 100" stroke="white" stroke-width="4" stroke-dasharray="8,4" opacity="0.5"/>
+                    </svg>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-t-3xl p-6">
+                <div class="flex items-center gap-4 mb-4">
+                    <div class="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center">
+                        <i class="fas fa-heartbeat text-red-600 text-xl animate-pulse"></i>
+                    </div>
+                    <div class="flex-1">
+                        <div class="font-bold text-gray-900">Patient Monitoring</div>
+                        <div class="text-sm text-green-600">Vitals stable • O2 Sat: 94%</div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 mb-4">
+                    <button class="bg-gray-100 py-3 rounded-xl font-semibold text-gray-700">
+                        <i class="fas fa-phone mr-2"></i>Hospital
+                    </button>
+                    <button class="bg-gray-100 py-3 rounded-xl font-semibold text-gray-700">
+                        <i class="fas fa-notes-medical mr-2"></i>Notes
+                    </button>
+                </div>
+
+                <button onclick="completeTransport()" class="w-full bg-green-600 text-white py-4 rounded-xl font-bold text-lg shadow-lg">
+                    <i class="fas fa-check-circle mr-2"></i>Complete Transport
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        let isOnline = false;
+        let requestTimer = null;
+
+        function toggleOnline() {
+            isOnline = !isOnline;
+            const btn = document.getElementById('online-btn');
+            const circle = document.getElementById('online-toggle-circle');
+            
+            if (isOnline) {
+                btn.classList.add('active');
+                circle.style.transform = 'translateX(28px)';
+                setTimeout(() => {
+                    if (isOnline) showRequest();
+                }, 3000);
+            } else {
+                btn.classList.remove('active');
+                circle.style.transform = 'translateX(0)';
+            }
+        }
+
+        function showRequest() {
+            document.getElementById('request-screen').classList.remove('hidden');
+            let count = 15;
+            const countdownEl = document.getElementById('countdown');
+            
+            requestTimer = setInterval(() => {
+                count--;
+                countdownEl.textContent = count;
+                if (count <= 0) declineRequest();
+            }, 1000);
+        }
+
+        function acceptRequest() {
+            clearInterval(requestTimer);
+            document.getElementById('request-screen').classList.add('hidden');
+            document.getElementById('navigation-screen').classList.remove('hidden');
+        }
+
+        function declineRequest() {
+            clearInterval(requestTimer);
+            document.getElementById('request-screen').classList.add('hidden');
+        }
+
+        function arrivedAtPickup() {
+            document.getElementById('navigation-screen').classList.add('hidden');
+            document.getElementById('pickup-screen').classList.remove('hidden');
+        }
+
+        function startTransport() {
+            document.getElementById('pickup-screen').classList.add('hidden');
+            document.getElementById('trip-screen').classList.remove('hidden');
+        }
+
+        function completeTransport() {
+            alert('Transport completed!\n\nEarnings: $28.50\nRating: 5★');
+            document.getElementById('trip-screen').classList.add('hidden');
+            document.getElementById('home-screen').classList.remove('hidden');
+        }
+
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js')
+                .then(reg => console.log('Driver SW registered'))
+                .catch(err => console.log('SW failed', err));
+        }
+    </script>
+</body>
+  </html>
+  
